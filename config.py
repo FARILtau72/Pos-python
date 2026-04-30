@@ -2,10 +2,21 @@ import os
 import requests
 import sqlite3
 from contextlib import contextmanager
+from dotenv import load_dotenv
+
+# Load environment variables from .env file (for local development)
+load_dotenv()
 
 # TiDB Cloud Zero API Configuration
 TIDB_API_URL = "https://zero.tidbapi.com/v1beta1/instances"
 TIDB_API_KEY = os.environ.get("TIDB_API_KEY", "")
+
+# Direct TiDB Connection Configuration (for existing instances)
+TIDB_HOST = os.environ.get("TIDB_HOST", "")
+TIDB_PORT = os.environ.get("TIDB_PORT", "4000")
+TIDB_USER = os.environ.get("TIDB_USER", "root")
+TIDB_PASSWORD = os.environ.get("TIDB_PASSWORD", "")
+TIDB_DATABASE = os.environ.get("TIDB_DATABASE", "pos_system")
 
 # Database configuration
 USE_TIDB = False
@@ -18,12 +29,25 @@ db_config = {
 }
 
 def provision_tidb_instance():
-    """Provision a new TiDB Cloud Zero instance."""
+    """Provision a new TiDB Cloud Zero instance or use existing connection."""
     global USE_TIDB
     
+    # Check if direct TiDB connection credentials are provided (for Vercel deployment)
+    if TIDB_HOST and TIDB_PASSWORD:
+        db_config["host"] = TIDB_HOST
+        db_config["port"] = int(TIDB_PORT)
+        db_config["user"] = TIDB_USER
+        db_config["password"] = TIDB_PASSWORD
+        db_config["database"] = TIDB_DATABASE
+        print(f"Using existing TiDB instance: {TIDB_HOST}")
+        USE_TIDB = True
+        return db_config
+    
+    # Try to provision a new TiDB Cloud Zero instance
     if not TIDB_API_KEY:
         print("Warning: TIDB_API_KEY not set. Using SQLite for local development.")
         print("To use TiDB Cloud Zero, set the TIDB_API_KEY environment variable.")
+        print("Or set TIDB_HOST, TIDB_USER, TIDB_PASSWORD for an existing instance.")
         USE_TIDB = False
         return None
     

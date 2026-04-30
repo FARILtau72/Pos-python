@@ -2,3 +2,5 @@ flask
 pymysql
 cryptography
 werkzeug
+python-dotenv
+requests
