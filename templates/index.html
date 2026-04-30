@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Login - POS System{% endblock %}
+
+{% block content_no_auth %}
+<div class="login-container">
+    <div class="login-card card">
+        <div class="login-header">
+            <div class="login-logo">
+                <i data-lucide="shopping-cart" style="color: white;"></i>
+            </div>
+            <h1 class="login-title text-gradient">POS System</h1>
+            <p class="login-subtitle">Sign in to your account</p>
+        </div>
+        
+        {% if error %}
+        <div class="toast error mb-3">
+            <span>✕</span>
+            <span>{{ error }}</span>
+        </div>
+        {% endif %}
+        
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" class="form-control" placeholder="Enter your username" required autofocus>
+            </div>
+            
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-lg w-full mt-2">
+                <i data-lucide="log-in"></i> Sign In
+            </button>
+        </form>
+        
+        <div class="mt-3 text-center">
+            <small class="text-muted">
+                Default accounts:<br>
+                Admin: admin / admin123<br>
+                Boss: bos / bos123
+            </small>
+        </div>
+    </div>
+</div>
+
+<script>
+async function handleLogin(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    
+    // Disable button during login
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner"></span> Signing in...';
+    
+    try {
+        const response = await fetch('/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('Login successful!', 'success');
+            setTimeout(() => {
+                window.location.href = data.redirect;
+            }, 500);
+        } else {
+            showToast(data.error || 'Login failed', 'error');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i data-lucide="log-in"></i> Sign In';
+            lucide.createIcons();
+        }
+    } catch (error) {
+        showToast('Connection error', 'error');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i data-lucide="log-in"></i> Sign In';
+        lucide.createIcons();
+    }
+}
+</script>
+
+<style>
+.spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}

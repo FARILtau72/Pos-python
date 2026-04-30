@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Boss Overview - POS System{% endblock %}
+
+{% block page_title %}Boss Overview{% endblock %}
+
+{% block content %}
+<!-- Executive Summary -->
+<div class="card mb-3">
+    <h2 class="mb-2 text-gradient">Executive Summary</h2>
+    <p class="text-muted">Real-time business overview and performance metrics</p>
+</div>
+
+<!-- Stats Grid -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="shopping-bag"></i>
+        </div>
+        <div class="stat-value" id="stat-today-sales">0</div>
+        <div class="stat-label">Today's Transactions</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="dollar-sign"></i>
+        </div>
+        <div class="stat-value text-gradient" id="stat-today-revenue">Rp 0</div>
+        <div class="stat-label">Today's Revenue</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="package"></i>
+        </div>
+        <div class="stat-value" id="stat-total-products">0</div>
+        <div class="stat-label">Total Products</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="trending-up"></i>
+        </div>
+        <div class="stat-value text-gradient" id="stat-total-revenue">Rp 0</div>
+        <div class="stat-label">Lifetime Revenue</div>
+    </div>
+</div>
+
+<!-- Profit Analytics -->
+<div class="flex gap-3 mb-3" style="flex-wrap: wrap;">
+    <div class="card flex-1" style="min-width: 300px;">
+        <h3 class="mb-2">Revenue Trend (30 Days)</h3>
+        <div style="height: 300px;">
+            <canvas id="revenue-chart"></canvas>
+        </div>
+    </div>
+    
+    <div class="card flex-1" style="min-width: 300px;">
+        <h3 class="mb-2">Profit Analysis</h3>
+        <div id="profit-stats">
+            <div class="total-row mb-2">
+                <span class="text-muted">Total Sales</span>
+                <span id="profit-sales">Rp 0</span>
+            </div>
+            <div class="total-row mb-2">
+                <span class="text-muted">Total Cost</span>
+                <span id="profit-cost">Rp 0</span>
+            </div>
+            <div class="total-row grand-total">
+                <span>Gross Profit</span>
+                <span id="profit-gross" class="text-success">Rp 0</span>
+            </div>
+            <div class="total-row mt-2">
+                <span class="text-muted">Profit Margin</span>
+                <span id="profit-margin">0%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card mb-3">
+    <div class="flex justify-between items-center mb-2">
+        <h3>Recent Transactions</h3>
+        <button class="btn btn-secondary btn-sm" onclick="loadTransactions()">
+            <i data-lucide="refresh-cw"></i> Refresh
+        </button>
+    </div>
+    
+    <div class="table-container">
+        <table id="transactions-table">
+            <thead>
+                <tr>
+                    <th>Invoice</th>
+                    <th>Date</th>
+                    <th>Cashier</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody id="transactions-tbody">
+                <tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Top Performing Products -->
+<div class="card">
+    <h3 class="mb-2">Inventory Overview</h3>
+    <div id="inventory-stats" class="flex gap-3">
+        <div class="stat-card flex-1">
+            <div class="stat-value" id="low-stock-count">0</div>
+            <div class="stat-label">Low Stock Items</div>
+        </div>
+        <div class="stat-card flex-1">
+            <div class="stat-value" id="out-of-stock-count">0</div>
+            <div class="stat-label">Out of Stock</div>
+        </div>
+        <div class="stat-card flex-1">
+            <div class="stat-value text-gradient" id="inventory-value">Rp 0</div>
+            <div class="stat-label">Inventory Value</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+let revenueChart = null;
+
+async function loadBossData() {
+    await loadStats();
+    await loadChartData();
+    await loadTransactions();
+    await loadInventoryStats();
+}
+
+async function loadStats() {
+    try {
+        const stats = await fetchAPI('/api/analytics/summary');
+        
+        animateCounter('stat-today-sales', stats.today_sales);
+        animateCounter('stat-today-revenue', stats.today_revenue, true);
+        animateCounter('stat-total-products', stats.total_products);
+        animateCounter('stat-total-revenue', stats.total_revenue, true);
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+function animateCounter(elementId, value, isCurrency = false) {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    
+    const duration = 1000;
+    const start = 0;
+    const startTime = performance.now();
+    
+    function update(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+        const current = start + (value - start) * easeOutQuart;
+        
+        if (isCurrency) {
+            element.textContent = formatCurrency(current);
+        } else {
+            element.textContent = Math.floor(current).toLocaleString();
+        }
+        
+        if (progress < 1) {
+            requestAnimationFrame(update);
+        }
+    }
+    
+    requestAnimationFrame(update);
+}
+
+async function loadChartData() {
+    try {
+        const chartData = await fetchAPI('/api/analytics/chart?days=30');
+        renderRevenueChart(chartData);
+        calculateProfit(chartData);
+    } catch (error) {
+        console.error('Error loading chart data:', error);
+    }
+}
+
+function renderRevenueChart(chartData) {
+    const labels = chartData.map(d => {
+        const date = new Date(d.date);
+        return date.toLocaleDateString('id-ID', { month: 'short', day: 'numeric' });
+    });
+    const revenueData = chartData.map(d => parseFloat(d.revenue));
+    
+    const ctx = document.getElementById('revenue-chart');
+    if (!ctx) return;
+    
+    if (revenueChart) revenueChart.destroy();
+    
+    revenueChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Revenue',
+                data: revenueData,
+                borderColor: '#7c3aed',
+                backgroundColor: 'rgba(124, 58, 237, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                    ticks: {
+                        color: '#a0a0b0',
+                        callback: v => formatCurrency(v).replace('Rp', '')
+                    }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#a0a0b0' }
+                }
+            }
+        }
+    });
+}
+
+async function calculateProfit(chartData) {
+    try {
+        const products = await fetchAPI('/api/products');
+        
+        // Calculate total sales and cost from transactions
+        const allTransactions = await fetchAPI('/api/transactions');
+        
+        let totalSales = 0;
+        let totalCost = 0;
+        
+        // Create product lookup
+        const productMap = {};
+        products.forEach(p => {
+            productMap[p.id] = { buy_price: parseFloat(p.buy_price), sell_price: parseFloat(p.sell_price) };
+        });
+        
+        // This is simplified - in production you'd get item-level data
+        allTransactions.forEach(t => {
+            totalSales += parseFloat(t.total_amount);
+        });
+        
+        // Estimate cost based on average margin
+        const avgMargin = products.length > 0 
+            ? products.reduce((sum, p) => sum + (parseFloat(p.sell_price) - parseFloat(p.buy_price)), 0) / products.length 
+            : 0;
+        
+        totalCost = totalSales - (avgMargin * allTransactions.length);
+        const grossProfit = totalSales - totalCost;
+        const margin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
+        
+        document.getElementById('profit-sales').textContent = formatCurrency(totalSales);
+        document.getElementById('profit-cost').textContent = formatCurrency(Math.max(0, totalCost));
+        document.getElementById('profit-gross').textContent = formatCurrency(grossProfit);
+        document.getElementById('profit-margin').textContent = margin.toFixed(1) + '%';
+    } catch (error) {
+        console.error('Error calculating profit:', error);
+    }
+}
+
+async function loadTransactions() {
+    try {
+        const transactions = await fetchAPI('/api/transactions');
+        const tbody = document.getElementById('transactions-tbody');
+        
+        if (transactions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No transactions yet</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = transactions.slice(0, 20).map(t => `
+            <tr>
+                <td><span class="text-gradient">${t.invoice_number}</span></td>
+                <td>${formatDate(t.created_at)}</td>
+                <td>${t.cashier_name}</td>
+                <td><span class="badge">${t.payment_method}</span></td>
+                <td class="text-gradient">${formatCurrency(t.total_amount)}</td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        showToast('Error loading transactions', 'error');
+    }
+}
+
+async function loadInventoryStats() {
+    try {
+        const products = await fetchAPI('/api/products');
+        
+        const lowStock = products.filter(p => p.stock > 0 && p.stock <= 5).length;
+        const outOfStock = products.filter(p => p.stock === 0).length;
+        const inventoryValue = products.reduce((sum, p) => sum + (parseFloat(p.buy_price) * p.stock), 0);
+        
+        document.getElementById('low-stock-count').textContent = lowStock;
+        document.getElementById('out-of-stock-count').textContent = outOfStock;
+        document.getElementById('inventory-value').textContent = formatCurrency(inventoryValue);
+        
+        // Add warning colors
+        if (lowStock > 0) {
+            document.getElementById('low-stock-count').classList.add('text-warning');
+        }
+        if (outOfStock > 0) {
+            document.getElementById('out-of-stock-count').classList.add('text-danger');
+        }
+    } catch (error) {
+        console.error('Error loading inventory stats:', error);
+    }
+}
+
+// Initialize
+onDOMReady(() => {
+    loadBossData();
+});
+</script>
+{% endblock %}
