@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}POS Terminal - POS System{% endblock %}
+
+{% block page_title %}POS Terminal{% endblock %}
+
+{% block extra_css %}
+<style>
+.pos-layout {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: var(--spacing-lg);
+    height: calc(100vh - 120px);
+}
+
+@media (max-width: 1024px) {
+    .pos-layout {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+}
+
+.scanner-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+    overflow-y: auto;
+}
+
+.scanner-container {
+    position: relative;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    background: #000;
+}
+
+#scanner-video, #scanner-output {
+    width: 100%;
+    min-height: 250px;
+    object-fit: cover;
+}
+
+.cart-section {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-lg);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 120px);
+    overflow: hidden;
+}
+
+.cart-header {
+    padding-bottom: var(--spacing-md);
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: var(--spacing-md);
+}
+
+.cart-items {
+    flex: 1;
+    overflow-y: auto;
+    margin-bottom: var(--spacing-md);
+}
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--spacing-sm) 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.cart-total {
+    padding-top: var(--spacing-md);
+    border-top: 2px solid var(--border-color);
+}
+
+.total-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-sm);
+}
+
+.total-row.grand-total {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--accent-cyan);
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--spacing-md);
+}
+
+.product-card {
+    cursor: pointer;
+    transition: transform var(--transition-fast);
+}
+
+.product-card:hover {
+    transform: translateY(-4px);
+}
+
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-color);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pos-layout">
+    <!-- Left: Scanner & Products -->
+    <div class="scanner-section">
+        <!-- Barcode Scanner -->
+        <div class="card">
+            <h3 class="mb-2">Barcode Scanner</h3>
+            <div id="scanner-container" class="scanner-container">
+                <video id="scanner-video" autoplay playsinline></video>
+            </div>
+            <div class="input-group mt-2 mb-0">
+                <input type="text" id="manual-barcode" class="form-control" placeholder="Or type barcode and press Enter...">
+            </div>
+        </div>
+        
+        <!-- Product Search -->
+        <div class="card">
+            <h3 class="mb-2">Search Products</h3>
+            <div class="input-group mb-0">
+                <input type="text" id="product-search" class="form-control" placeholder="Search by name...">
+            </div>
+            <div id="product-search-results" class="mt-2"></div>
+        </div>
+        
+        <!-- Quick Products -->
+        <div class="card">
+            <h3 class="mb-2">Quick Select</h3>
+            <div id="quick-products" class="product-grid">
+                <p class="text-muted">Loading products...</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Right: Cart -->
+    <div class="cart-section">
+        <div class="cart-header">
+            <div class="flex justify-between items-center">
+                <h3>Current Sale</h3>
+                <span class="badge" id="cart-count">0 items</span>
+            </div>
+        </div>
+        
+        <div class="cart-items" id="cart-items">
+            <p class="text-muted text-center mt-3">Cart is empty</p>
+            <p class="text-muted text-center">Scan barcode or select products</p>
+        </div>
+        
+        <div class="cart-total">
+            <div class="total-row">
+                <span class="text-muted">Subtotal</span>
+                <span id="cart-subtotal">Rp 0</span>
+            </div>
+            <div class="total-row grand-total">
+                <span>Total</span>
+                <span id="cart-total">Rp 0</span>
+            </div>
+        </div>
+        
+        <div class="flex gap-2 mt-3">
+            <button class="btn btn-success flex-1 btn-lg" onclick="checkout('CASH')">
+                <i data-lucide="banknote"></i> Cash
+            </button>
+            <button class="btn btn-primary flex-1 btn-lg" onclick="checkout('QRIS')">
+                <i data-lucide="qr-code"></i> QRIS
+            </button>
+        </div>
+        
+        <button class="btn btn-secondary w-full mt-2" onclick="clearCart()">
+            <i data-lucide="trash-2"></i> Clear Cart
+        </button>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receipt-modal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">Transaction Complete!</h3>
+            <button class="modal-close" onclick="closeModal('receipt-modal')">&times;</button>
+        </div>
+        
+        <div class="text-center mb-3">
+            <div class="stat-icon" style="margin: 0 auto var(--spacing-md);">
+                <i data-lucide="check" style="color: white;"></i>
+            </div>
+            <h2 class="text-gradient" id="receipt-invoice">INV-XXXXX</h2>
+            <p class="text-muted" id="receipt-date"></p>
+        </div>
+        
+        <div class="mb-3">
+            <div class="total-row">
+                <span class="text-muted">Total Amount</span>
+                <span id="receipt-total" class="text-gradient">Rp 0</span>
+            </div>
+            <div class="total-row">
+                <span class="text-muted">Payment Method</span>
+                <span id="receipt-payment">CASH</span>
+            </div>
+            <div class="total-row">
+                <span class="text-muted">Change</span>
+                <span id="receipt-change">Rp 0</span>
+            </div>
+        </div>
+        
+        <button class="btn btn-primary w-full" onclick="closeModal('receipt-modal')">
+            <i data-lucide="plus-circle"></i> New Transaction
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='pos.js') }}"></script>
+{% endblock %}

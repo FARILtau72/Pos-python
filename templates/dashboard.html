@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - POS System{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="shopping-bag"></i>
+        </div>
+        <div class="stat-value" id="stat-today-sales">0</div>
+        <div class="stat-label">Today's Sales</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="dollar-sign"></i>
+        </div>
+        <div class="stat-value text-gradient" id="stat-today-revenue">Rp 0</div>
+        <div class="stat-label">Today's Revenue</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="package"></i>
+        </div>
+        <div class="stat-value" id="stat-total-products">0</div>
+        <div class="stat-label">Total Products</div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon">
+            <i data-lucide="trending-up"></i>
+        </div>
+        <div class="stat-value text-gradient" id="stat-total-revenue">Rp 0</div>
+        <div class="stat-label">Total Revenue</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="flex gap-3 mb-3" style="flex-wrap: wrap;">
+    <div class="card flex-1" style="min-width: 300px; flex: 1;">
+        <h3 class="mb-2">Sales Trend (7 Days)</h3>
+        <div style="height: 300px;">
+            <canvas id="sales-chart"></canvas>
+        </div>
+    </div>
+    
+    <div class="card flex-1" style="min-width: 300px; flex: 1;">
+        <h3 class="mb-2">Revenue Trend (7 Days)</h3>
+        <div style="height: 300px;">
+            <canvas id="revenue-chart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity Row -->
+<div class="flex gap-3 mb-3" style="flex-wrap: wrap;">
+    <div class="card flex-1" style="min-width: 300px;">
+        <h3 class="mb-2">Recent Transactions</h3>
+        <div id="recent-transactions">
+            <p class="text-muted">Loading...</p>
+        </div>
+    </div>
+    
+    <div class="card flex-1" style="min-width: 300px;">
+        <h3 class="mb-2">Top Products</h3>
+        <div id="top-products">
+            <p class="text-muted">Loading...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card mt-3">
+    <h3 class="mb-2">Quick Actions</h3>
+    <div class="flex gap-2">
+        <a href="{{ url_for('pos') }}" class="btn btn-primary">
+            <i data-lucide="scan-line"></i> Open POS Terminal
+        </a>
+        {% if session.get('user_role') == 'ADMIN' %}
+        <a href="{{ url_for('admin') }}" class="btn btn-secondary">
+            <i data-lucide="plus-circle"></i> Add Product
+        </a>
+        {% endif %}
+        <a href="#" class="btn btn-secondary" onclick="loadDashboardData(); return false;">
+            <i data-lucide="refresh-cw"></i> Refresh Data
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+{% endblock %}

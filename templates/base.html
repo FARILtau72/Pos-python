@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}POS System{% endblock %}</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="animated-bg"></div>
+    
+    {% if session.get('user_id') %}
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <i data-lucide="shopping-cart"></i> POS System
+                </div>
+            </div>
+            
+            <ul class="sidebar-nav">
+                <li>
+                    <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
+                        <i data-lucide="layout-dashboard"></i> Dashboard
+                    </a>
+                </li>
+                {% if session.get('user_role') == 'ADMIN' %}
+                <li>
+                    <a href="{{ url_for('admin') }}" class="{% if request.endpoint == 'admin' %}active{% endif %}">
+                        <i data-lucide="shield"></i> Admin Panel
+                    </a>
+                </li>
+                {% endif %}
+                {% if session.get('user_role') == 'BOS' %}
+                <li>
+                    <a href="{{ url_for('bos') }}" class="{% if request.endpoint == 'bos' %}active{% endif %}">
+                        <i data-lucide="briefcase"></i> Boss Overview
+                    </a>
+                </li>
+                {% endif %}
+                <li>
+                    <a href="{{ url_for('pos') }}">
+                        <i data-lucide="scan-line"></i> POS Terminal
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <i data-lucide="receipt"></i> Transactions
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <a href="{{ url_for('logout') }}" class="btn btn-secondary w-full">
+                    <i data-lucide="log-out"></i> Logout
+                </a>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Topbar -->
+            <div class="topbar">
+                <div class="flex items-center gap-2">
+                    <button class="btn btn-secondary" onclick="toggleSidebar()" style="display: none;" id="mobile-menu-btn">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <h1 class="text-gradient">{% block page_title %}Dashboard{% endblock %}</h1>
+                </div>
+                
+                <div class="user-menu">
+                    <div class="text-right">
+                        <div class="font-weight-600">{{ session.get('full_name', session.get('username')) }}</div>
+                        <small class="text-muted">{{ session.get('user_role', 'USER') }}</small>
+                    </div>
+                    <div class="user-avatar">
+                        {{ session.get('full_name', session.get('username')) | initials }}
+                    </div>
+                </div>
+            </div>
+            
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    {% else %}
+    {% block content_no_auth %}{% endblock %}
+    {% endif %}
+    
+    <!-- Toast Container -->
+    <div class="toast-container"></div>
+    
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+        
+        // Helper for initials
+        function getInitials(name) {
+            return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+        }
+        
+        // Mobile menu toggle
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.sidebar');
+            const btn = document.getElementById('mobile-menu-btn');
+            if (sidebar) {
+                sidebar.classList.toggle('active');
+            }
+        }
+        
+        // Show mobile menu button on small screens
+        function checkMobile() {
+            const btn = document.getElementById('mobile-menu-btn');
+            if (btn) {
+                btn.style.display = window.innerWidth <= 768 ? 'flex' : 'none';
+            }
+        }
+        
+        window.addEventListener('resize', checkMobile);
+        checkMobile();
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
